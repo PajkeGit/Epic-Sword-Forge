@@ -1,0 +1,672 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Epic Sword Forge — Slime Slasher Weapon Designer</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700;900&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --iron:#0d1015;
+    --forge:#141a22;
+    --panel:#1a212c;
+    --line:#2a3442;
+    --ember:#ff8a3d;
+    --ember-hot:#ffb36b;
+    --gold:#d8b36a;
+    --rune:#6fe3ff;
+    --ink:#cfd9e6;
+    --ink-dim:#7e8ca0;
+    --radius:10px;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%}
+  body{
+    background:var(--iron);
+    color:var(--ink);
+    font-family:'Inter',system-ui,sans-serif;
+    overflow:hidden;
+  }
+  /* ---------- layout ---------- */
+  #app{display:grid;grid-template-columns:300px 1fr 360px;grid-template-rows:56px 1fr;height:100vh}
+  header{
+    grid-column:1/4;display:flex;align-items:center;gap:14px;padding:0 18px;
+    border-bottom:1px solid var(--line);background:linear-gradient(180deg,#161c25,#10151d);
+  }
+  header h1{
+    font-family:'Cinzel',serif;font-weight:900;font-size:18px;letter-spacing:.14em;
+    background:linear-gradient(90deg,var(--gold),var(--ember-hot) 60%,var(--gold));
+    -webkit-background-clip:text;background-clip:text;color:transparent;text-transform:uppercase;
+  }
+  header .sub{font-size:11px;color:var(--ink-dim);letter-spacing:.08em;text-transform:uppercase}
+  header .spacer{flex:1}
+  /* ---------- panels ---------- */
+  aside{overflow-y:auto;padding:14px;background:var(--forge)}
+  aside.left{border-right:1px solid var(--line)}
+  aside.right{border-left:1px solid var(--line)}
+  .group{margin-bottom:18px;border:1px solid var(--line);border-radius:var(--radius);background:var(--panel)}
+  .group>h2{
+    font-family:'Cinzel',serif;font-size:12px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;
+    color:var(--gold);padding:10px 12px;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:8px;
+  }
+  .group>h2::before{content:"";width:6px;height:6px;background:var(--ember);transform:rotate(45deg);flex:none}
+  .group .body{padding:12px}
+  .row{margin-bottom:12px}
+  .row:last-child{margin-bottom:0}
+  label{display:flex;justify-content:space-between;font-size:11.5px;color:var(--ink-dim);margin-bottom:5px}
+  label output{color:var(--ink);font-variant-numeric:tabular-nums}
+  input[type=range]{width:100%;appearance:none;height:4px;border-radius:2px;background:#2c3645;outline:none}
+  input[type=range]::-webkit-slider-thumb{
+    appearance:none;width:14px;height:14px;border-radius:50%;
+    background:radial-gradient(circle at 35% 35%,var(--ember-hot),var(--ember));
+    border:1px solid #00000055;cursor:pointer;
+  }
+  input[type=range]:focus-visible::-webkit-slider-thumb{box-shadow:0 0 0 3px #ff8a3d55}
+  select,input[type=text]{
+    width:100%;background:#11161e;color:var(--ink);border:1px solid var(--line);
+    border-radius:6px;padding:7px 9px;font-size:12.5px;font-family:inherit;
+  }
+  select:focus-visible,input:focus-visible,button:focus-visible{outline:2px solid var(--ember);outline-offset:1px}
+  .swatches{display:flex;gap:6px;flex-wrap:wrap}
+  .swatch{width:26px;height:26px;border-radius:6px;border:2px solid transparent;cursor:pointer;padding:0}
+  .swatch[aria-pressed=true]{border-color:var(--ember-hot);box-shadow:0 0 8px #ff8a3d66}
+  .colorrow{display:flex;align-items:center;gap:8px}
+  input[type=color]{width:34px;height:28px;border:1px solid var(--line);border-radius:6px;background:#11161e;padding:2px;cursor:pointer}
+  .toggle{display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--ink);cursor:pointer;user-select:none}
+  .toggle input{accent-color:var(--ember);width:15px;height:15px}
+  /* ---------- viewport ---------- */
+  #stage{position:relative;background:radial-gradient(1200px 700px at 50% 30%,#1a2230 0%,#0d1015 70%)}
+  #stage canvas{display:block;width:100%;height:100%;cursor:grab}
+  #stage canvas:active{cursor:grabbing}
+  #hud{
+    position:absolute;left:14px;bottom:12px;font-size:11px;color:var(--ink-dim);
+    letter-spacing:.06em;pointer-events:none;
+  }
+  #nameplate{
+    position:absolute;top:14px;left:50%;transform:translateX(-50%);text-align:center;pointer-events:none;
+  }
+  #nameplate .nm{font-family:'Cinzel',serif;font-weight:700;font-size:20px;letter-spacing:.1em;color:var(--gold);text-shadow:0 0 18px #d8b36a44}
+  #nameplate .stats{font-size:11px;color:var(--ink-dim);letter-spacing:.12em;text-transform:uppercase;margin-top:2px}
+  #nameplate .stats b{color:var(--ember-hot);font-weight:600}
+  .vbtns{position:absolute;right:14px;bottom:12px;display:flex;gap:8px}
+  .vbtns button{
+    background:#1a212ccc;border:1px solid var(--line);color:var(--ink);border-radius:7px;
+    padding:6px 12px;font-size:11.5px;cursor:pointer;font-family:inherit;backdrop-filter:blur(4px);
+  }
+  .vbtns button:hover{border-color:var(--ember);color:var(--ember-hot)}
+  /* ---------- code panel ---------- */
+  .codebox{position:relative}
+  pre{
+    background:#0b0f14;border:1px solid var(--line);border-radius:8px;padding:11px;
+    font:11px/1.55 ui-monospace,'Cascadia Code',Menlo,Consolas,monospace;color:#9fb6cc;
+    overflow:auto;max-height:230px;white-space:pre;
+  }
+  pre .k{color:var(--rune)} pre .s{color:#e7c07b} pre .n{color:#f08a5d} pre .c{color:#5b6a7d}
+  .copy{
+    position:absolute;top:7px;right:7px;background:#1a212c;border:1px solid var(--line);
+    color:var(--ink-dim);border-radius:6px;font-size:10.5px;padding:4px 9px;cursor:pointer;font-family:inherit;
+  }
+  .copy:hover{color:var(--ember-hot);border-color:var(--ember)}
+  .hint{font-size:11px;color:var(--ink-dim);line-height:1.55;padding:2px 2px 0}
+  .hint code{color:var(--gold);font-family:ui-monospace,monospace;font-size:10.5px}
+  /* presets */
+  .presets{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .presets button{
+    background:#11161e;border:1px solid var(--line);color:var(--ink);border-radius:7px;
+    padding:8px 6px;font-size:11.5px;cursor:pointer;font-family:'Cinzel',serif;letter-spacing:.05em;
+  }
+  .presets button:hover{border-color:var(--gold);color:var(--gold)}
+  @media (max-width:1100px){
+    #app{grid-template-columns:1fr;grid-template-rows:56px 46vh auto auto;height:auto}
+    body{overflow:auto}
+    #stage{height:46vh}
+    aside.left,aside.right{border:none;border-top:1px solid var(--line)}
+  }
+  @media (prefers-reduced-motion:reduce){ .rm-note{display:inline} }
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <h1>Epic Sword Forge</h1>
+    <span class="sub">slime-slasher weapon designer</span>
+    <span class="spacer"></span>
+    <span class="sub" id="fps"></span>
+  </header>
+
+  <!-- ============ LEFT: PARAMETERS ============ -->
+  <aside class="left" aria-label="Sword parameters">
+    <div class="group">
+      <h2>Presets</h2>
+      <div class="body presets">
+        <button data-preset="knight">Knight</button>
+        <button data-preset="infernal">Infernal</button>
+        <button data-preset="frost">Frostbrand</button>
+        <button data-preset="void">Voidreaver</button>
+      </div>
+    </div>
+
+    <div class="group">
+      <h2>Blade</h2>
+      <div class="body">
+        <div class="row"><label>Length <output id="o-len"></output></label>
+          <input type="range" id="p-len" min="1.2" max="3.2" step="0.05" value="2.2"></div>
+        <div class="row"><label>Width <output id="o-wid"></output></label>
+          <input type="range" id="p-wid" min="0.10" max="0.42" step="0.01" value="0.22"></div>
+        <div class="row"><label>Tip taper <output id="o-taper"></output></label>
+          <input type="range" id="p-taper" min="0" max="1" step="0.05" value="0.55"></div>
+        <div class="row"><label>Edge serration <output id="o-serr"></output></label>
+          <input type="range" id="p-serr" min="0" max="8" step="1" value="0"></div>
+        <div class="row colorrow"><label style="margin:0;flex:1">Steel tint</label>
+          <input type="color" id="p-col" value="#aebcd0"></div>
+        <div class="row"><label>Metalness <output id="o-metal"></output></label>
+          <input type="range" id="p-metal" min="0" max="1" step="0.05" value="0.9"></div>
+      </div>
+    </div>
+
+    <div class="group">
+      <h2>Runes &amp; Fuller</h2>
+      <div class="body">
+        <div class="row"><label class="toggle"><input type="checkbox" id="p-runes" checked> Glowing rune channel</label></div>
+        <div class="row colorrow"><label style="margin:0;flex:1">Rune color</label>
+          <input type="color" id="p-runecol" value="#6fe3ff"></div>
+        <div class="row"><label>Glow intensity <output id="o-glow"></output></label>
+          <input type="range" id="p-glow" min="0" max="3" step="0.1" value="1.4"></div>
+        <div class="row"><label class="toggle"><input type="checkbox" id="p-pulse" checked> Pulse animation <span class="rm-note" style="display:none;color:var(--ink-dim)">(off: reduced motion)</span></label></div>
+      </div>
+    </div>
+
+    <div class="group">
+      <h2>Guard &amp; Hilt</h2>
+      <div class="body">
+        <div class="row"><label>Guard style</label>
+          <select id="p-guard">
+            <option value="straight">Straight crossguard</option>
+            <option value="winged" selected>Winged (angled)</option>
+            <option value="ring">Ring guard</option>
+            <option value="demon">Demon horns</option>
+          </select></div>
+        <div class="row"><label>Guard span <output id="o-gspan"></output></label>
+          <input type="range" id="p-gspan" min="0.3" max="1.1" step="0.05" value="0.65"></div>
+        <div class="row colorrow"><label style="margin:0;flex:1">Guard metal</label>
+          <input type="color" id="p-gcol" value="#d8b36a"></div>
+        <div class="row"><label>Grip length <output id="o-grip"></output></label>
+          <input type="range" id="p-grip" min="0.35" max="1.1" step="0.05" value="0.55"></div>
+        <div class="row colorrow"><label style="margin:0;flex:1">Grip wrap</label>
+          <input type="color" id="p-gripcol" value="#5a3a26"></div>
+        <div class="row"><label>Pommel</label>
+          <select id="p-pommel">
+            <option value="orb">Orb</option>
+            <option value="gem" selected>Cut gem</option>
+            <option value="spike">Spike</option>
+          </select></div>
+      </div>
+    </div>
+
+    <div class="group">
+      <h2>Decorations</h2>
+      <div class="body">
+        <div class="row"><label>Blade gems <output id="o-gems"></output></label>
+          <input type="range" id="p-gems" min="0" max="5" step="1" value="2"></div>
+        <div class="row colorrow"><label style="margin:0;flex:1">Gem color</label>
+          <input type="color" id="p-gemcol" value="#e23d5b"></div>
+        <div class="row"><label>Guard spikes <output id="o-spikes"></output></label>
+          <input type="range" id="p-spikes" min="0" max="4" step="1" value="2"></div>
+        <div class="row"><label class="toggle"><input type="checkbox" id="p-aura" checked> Ember aura particles</label></div>
+      </div>
+    </div>
+  </aside>
+
+  <!-- ============ CENTER: 3D STAGE ============ -->
+  <main id="stage" aria-label="3D sword preview">
+    <div id="nameplate">
+      <div class="nm" id="np-name">Winged Ember Blade</div>
+      <div class="stats">DMG <b id="np-dmg">18</b> &nbsp;·&nbsp; CRIT <b id="np-crit">12%</b> &nbsp;·&nbsp; VALUE <b id="np-val">340g</b></div>
+    </div>
+    <div id="hud">drag&nbsp;·&nbsp;rotate &nbsp;&nbsp; scroll&nbsp;·&nbsp;zoom</div>
+    <div class="vbtns">
+      <button id="b-spin" aria-pressed="true">Auto-rotate: on</button>
+      <button id="b-reset">Reset view</button>
+    </div>
+  </main>
+
+  <!-- ============ RIGHT: GENERATED CODE ============ -->
+  <aside class="right" aria-label="Generated game code">
+    <div class="group">
+      <h2>Item entry — ITEMS</h2>
+      <div class="body">
+        <p class="hint" style="margin-bottom:8px">Paste into the <code>ITEMS</code> object in <code>slime-slasher.html</code> (~line 3053).</p>
+        <div class="codebox"><button class="copy" data-for="code-items">Copy</button><pre id="code-items"></pre></div>
+      </div>
+    </div>
+    <div class="group">
+      <h2>Model params — M</h2>
+      <div class="body">
+        <p class="hint" style="margin-bottom:8px">Merge into the <code>M</code> object inside <code>buildWeaponInto</code> (~line 2071).</p>
+        <div class="codebox"><button class="copy" data-for="code-m">Copy</button><pre id="code-m"></pre></div>
+      </div>
+    </div>
+    <div class="group">
+      <h2>Geometry block — buildWeaponInto</h2>
+      <div class="body">
+        <p class="hint" style="margin-bottom:8px">Ready-made conditional block (like the <code>if(model==='moon')</code> example). Add it after the existing model blocks — it builds every gem, spike and rune you configured.</p>
+        <div class="codebox"><button class="copy" data-for="code-geo">Copy</button><pre id="code-geo"></pre></div>
+      </div>
+    </div>
+  </aside>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+(function(){
+"use strict";
+const $=id=>document.getElementById(id);
+const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/* ================= state ================= */
+const P = {
+  id:'sword_epic', name:'Winged Ember Blade',
+  len:2.2, wid:0.22, taper:0.55, serr:0, col:'#aebcd0', metal:0.9,
+  runes:true, runecol:'#6fe3ff', glow:1.4, pulse:!reduceMotion,
+  guard:'winged', gspan:0.65, gcol:'#d8b36a',
+  grip:0.55, gripcol:'#5a3a26', pommel:'gem',
+  gems:2, gemcol:'#e23d5b', spikes:2, aura:true
+};
+const PRESETS = {
+  knight:  {name:'Oathkeeper', col:'#c8d2de', metal:.95, runes:false, guard:'straight', gspan:.6, gcol:'#b8c2ce', grip:.5, gripcol:'#6b4a2f', pommel:'orb', gems:0, spikes:0, aura:false, len:2.1, wid:.2, taper:.6, serr:0, glow:0},
+  infernal:{name:'Hellrend',   col:'#3a2a28', metal:.7,  runes:true, runecol:'#ff5a2a', glow:2.2, guard:'demon', gspan:.8, gcol:'#2a1f1d', grip:.6, gripcol:'#1d1414', pommel:'spike', gems:3, gemcol:'#ff7a2a', spikes:4, aura:true, len:2.6, wid:.3, taper:.4, serr:6},
+  frost:   {name:'Frostbrand', col:'#dfeefc', metal:.85, runes:true, runecol:'#7fd9ff', glow:1.8, guard:'winged', gspan:.7, gcol:'#9fc4e8', grip:.55, gripcol:'#2c3e55', pommel:'gem', gems:2, gemcol:'#9fe9ff', spikes:0, aura:true, len:2.3, wid:.24, taper:.7, serr:0},
+  void:    {name:'Voidreaver', col:'#1b1626', metal:.6,  runes:true, runecol:'#b06bff', glow:2.6, guard:'ring', gspan:.75, gcol:'#3a2d55', grip:.7, gripcol:'#15101f', pommel:'gem', gems:4, gemcol:'#c08bff', spikes:2, aura:true, len:2.9, wid:.26, taper:.5, serr:3}
+};
+
+/* ================= three setup ================= */
+const T = THREE;
+const stage = $('stage');
+const renderer = new T.WebGLRenderer({antialias:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+renderer.outputEncoding = T.sRGBEncoding;
+stage.appendChild(renderer.domElement);
+
+const scene = new T.Scene();
+scene.fog = new T.FogExp2(0x0d1015, 0.06);
+const camera = new T.PerspectiveCamera(42, 1, 0.1, 100);
+
+const key = new T.DirectionalLight(0xfff1dd, 1.1); key.position.set(3,4,5); scene.add(key);
+const rim = new T.DirectionalLight(0x6fa3ff, 0.6); rim.position.set(-4,2,-3); scene.add(rim);
+const under = new T.PointLight(0xff8a3d, 0.9, 12); under.position.set(0,-2.2,1.5); scene.add(under);
+scene.add(new T.AmbientLight(0x29313d, 1.0));
+
+// pedestal
+const ped = new T.Mesh(
+  new T.CylinderGeometry(1.05,1.35,0.22,48),
+  new T.MeshStandardMaterial({color:0x161c26, metalness:.4, roughness:.6})
+);
+ped.position.y = -2.0; scene.add(ped);
+const pedRing = new T.Mesh(
+  new T.TorusGeometry(1.05,0.018,8,64),
+  new T.MeshStandardMaterial({color:0xd8b36a, metalness:1, roughness:.3, emissive:0x432f10})
+);
+pedRing.rotation.x = Math.PI/2; pedRing.position.y = -1.885; scene.add(pedRing);
+
+// ember particles
+let particles=null, pVel=[];
+function buildParticles(){
+  if(particles){scene.remove(particles); particles.geometry.dispose(); particles.material.dispose(); particles=null;}
+  if(!P.aura) return;
+  const N=90, pos=new Float32Array(N*3); pVel=[];
+  for(let i=0;i<N;i++){
+    pos[i*3]=(Math.random()-.5)*2.4;
+    pos[i*3+1]=-2+Math.random()*4.4;
+    pos[i*3+2]=(Math.random()-.5)*2.4;
+    pVel.push(0.15+Math.random()*0.45);
+  }
+  const g=new T.BufferGeometry();
+  g.setAttribute('position', new T.BufferAttribute(pos,3));
+  particles = new T.Points(g, new T.PointsMaterial({color:0xffa050, size:0.035, transparent:true, opacity:.85, sizeAttenuation:true}));
+  scene.add(particles);
+}
+
+/* ================= sword builder ================= */
+const mount = new T.Group(); scene.add(mount);
+let runeMats=[];
+
+function disposeGroup(g){
+  g.traverse(o=>{ if(o.isMesh){ o.geometry.dispose(); if(Array.isArray(o.material)) o.material.forEach(m=>m.dispose()); else o.material.dispose(); }});
+  while(g.children.length) g.remove(g.children[0]);
+}
+
+function bladeGeometry(len, wid, taper, serr){
+  // 2D silhouette extruded: base at y=0, tip at y=len
+  const half=wid/2, tipW=half*(1-taper)*0.25, tipLen=Math.min(0.45, len*0.2);
+  const s=new T.Shape();
+  s.moveTo(-half,0);
+  if(serr>0){ // serrated left edge
+    const seg=(len-tipLen)/serr;
+    for(let i=0;i<serr;i++){
+      const y0=i*seg, y1=(i+1)*seg;
+      s.lineTo(-half*1.28, y0+seg*0.5);
+      s.lineTo(-half, y1);
+    }
+  } else {
+    s.lineTo(-half*(1-taper*0.35), len-tipLen);
+  }
+  if(serr>0) s.lineTo(-half*(1-taper*0.35), len-tipLen);
+  s.lineTo(-tipW, len-tipLen*0.25);
+  s.lineTo(0, len);                 // point
+  s.lineTo(tipW, len-tipLen*0.25);
+  s.lineTo(half*(1-taper*0.35), len-tipLen);
+  s.lineTo(half,0);
+  s.closePath();
+  const g=new T.ExtrudeGeometry(s,{depth:wid*0.22, bevelEnabled:true, bevelThickness:wid*0.10, bevelSize:wid*0.10, bevelSegments:2, steps:1});
+  g.translate(0,0,-wid*0.11);
+  return g;
+}
+
+function buildSword(){
+  disposeGroup(mount); runeMats=[];
+  const steel = new T.MeshStandardMaterial({color:new T.Color(P.col), metalness:P.metal, roughness:0.25});
+  const guardM= new T.MeshStandardMaterial({color:new T.Color(P.gcol), metalness:.95, roughness:.3});
+  const gripM = new T.MeshStandardMaterial({color:new T.Color(P.gripcol), metalness:.1, roughness:.85});
+  const gemM  = new T.MeshStandardMaterial({color:new T.Color(P.gemcol), metalness:.3, roughness:.15,
+                  emissive:new T.Color(P.gemcol), emissiveIntensity:.55});
+  const runeM = new T.MeshStandardMaterial({color:0x0a0d12, metalness:.2, roughness:.4,
+                  emissive:new T.Color(P.runecol), emissiveIntensity:P.runes?P.glow:0});
+  runeMats.push(runeM, gemM);
+
+  // ---- blade
+  const blade = new T.Mesh(bladeGeometry(P.len,P.wid,P.taper,P.serr), steel);
+  mount.add(blade);
+
+  // ---- rune fuller: dashed emissive plates up the center
+  if(P.runes){
+    const n=Math.max(4, Math.round(P.len*4));
+    for(let i=0;i<n;i++){
+      const t=(i+0.5)/n, y=t*(P.len*0.82)+P.len*0.04;
+      const w=P.wid*0.22*(1-t*0.5), h=(P.len*0.82)/n*0.55;
+      [-1,1].forEach(side=>{
+        const r=new T.Mesh(new T.BoxGeometry(w,h,0.012), runeM);
+        r.position.set(0,y,side*(P.wid*0.13));
+        mount.add(r);
+      });
+    }
+  }
+
+  // ---- guard
+  const span=P.gspan;
+  if(P.guard==='straight'){
+    const g=new T.Mesh(new T.BoxGeometry(span,0.08,0.12), guardM); g.position.y=-0.02; mount.add(g);
+  } else if(P.guard==='winged'){
+    [-1,1].forEach(s=>{
+      const w=new T.Mesh(new T.BoxGeometry(span/2,0.075,0.11), guardM);
+      w.position.set(s*span/4,-0.02+span*0.07,0); w.rotation.z=s*0.45; mount.add(w);
+    });
+    const c=new T.Mesh(new T.BoxGeometry(0.16,0.12,0.13), guardM); c.position.y=-0.03; mount.add(c);
+  } else if(P.guard==='ring'){
+    const r=new T.Mesh(new T.TorusGeometry(span/2.1,0.045,12,40), guardM); r.position.y=-0.02; mount.add(r);
+  } else { // demon horns
+    [-1,1].forEach(s=>{
+      const seg=4;
+      for(let i=0;i<seg;i++){
+        const t=i/seg;
+        const h=new T.Mesh(new T.CylinderGeometry(0.05*(1-t*0.8),0.05*(1-(t+1/seg)*0.8)+0.005,span/2/seg,8), guardM);
+        const a=0.35+t*0.85;
+        h.position.set(s*(0.10+t*span*0.42), -0.02+Math.sin(t*1.4)*span*0.22, 0);
+        h.rotation.z=s*a; mount.add(h);
+      }
+    });
+    const c=new T.Mesh(new T.BoxGeometry(0.18,0.13,0.14), guardM); c.position.y=-0.03; mount.add(c);
+  }
+
+  // ---- guard spikes
+  for(let i=0;i<P.spikes;i++){
+    const s=i%2===0?1:-1, k=Math.floor(i/2);
+    const spike=new T.Mesh(new T.ConeGeometry(0.035,0.16,8), guardM);
+    spike.position.set(s*(span/2-0.04-k*0.14), 0.06, 0);
+    spike.rotation.z=s*-0.5; mount.add(spike);
+  }
+
+  // ---- center gem on guard + blade gems
+  const totalGems=P.gems;
+  if(totalGems>0){
+    const cg=new T.Mesh(new T.OctahedronGeometry(0.07), gemM); cg.position.set(0,-0.02,0.085); mount.add(cg);
+  }
+  for(let i=1;i<totalGems;i++){
+    const y=0.25+(i-1)*(P.len*0.6/Math.max(1,totalGems-1));
+    [1,-1].forEach(z=>{
+      const g=new T.Mesh(new T.OctahedronGeometry(0.045), gemM);
+      g.position.set(0,y,z*(P.wid*0.18)); g.rotation.y=Math.PI/4; mount.add(g);
+    });
+  }
+
+  // ---- grip
+  const grip=new T.Mesh(new T.CylinderGeometry(0.05,0.055,P.grip,12), gripM);
+  grip.position.y=-(0.06+P.grip/2); mount.add(grip);
+  const rings=3;
+  for(let i=0;i<rings;i++){
+    const r=new T.Mesh(new T.TorusGeometry(0.055,0.011,8,16), guardM);
+    r.rotation.x=Math.PI/2; r.position.y=-(0.10+ (i+0.5)*P.grip/rings*0.9); mount.add(r);
+  }
+
+  // ---- pommel
+  const py=-(0.10+P.grip);
+  let pm;
+  if(P.pommel==='orb') pm=new T.Mesh(new T.SphereGeometry(0.075,16,12), guardM);
+  else if(P.pommel==='gem') pm=new T.Mesh(new T.OctahedronGeometry(0.085), gemM);
+  else { pm=new T.Mesh(new T.ConeGeometry(0.06,0.22,8), guardM); pm.rotation.x=Math.PI; }
+  pm.position.y=py-0.04; mount.add(pm);
+
+  // center the whole sword vertically
+  const total=P.len+0.1+P.grip+0.2;
+  mount.position.y = -(total/2)+P.grip+0.2;
+  buildParticles();
+  updateNameplate();
+  genCode();
+}
+
+/* ================= derived stats ================= */
+function stats(){
+  const dmg = Math.round(6 + P.len*5 + P.wid*14 + P.serr*1.2 + (P.runes?P.glow*2.5:0) + P.gems*1.5 + P.spikes);
+  const crit = Math.min(40, Math.round(5 + P.taper*12 + P.gems*3 + (P.pommel==='gem'?4:0)));
+  const val = Math.round((dmg*14 + crit*8 + P.gems*45 + (P.runes?120:0))/5)*5;
+  return {dmg,crit,val};
+}
+function updateNameplate(){
+  const s=stats();
+  $('np-name').textContent=P.name;
+  $('np-dmg').textContent=s.dmg;
+  $('np-crit').textContent=s.crit+'%';
+  $('np-val').textContent=s.val+'g';
+}
+
+/* ================= code generation ================= */
+const esc=t=>t.replace(/&/g,'&amp;').replace(/</g,'&lt;');
+const hexNum=h=>'0x'+h.slice(1);
+function hl(code){ // tiny highlighter
+  return esc(code)
+    .replace(/(\/\/[^\n]*)/g,'<span class="c">$1</span>')
+    .replace(/('[^']*')/g,'<span class="s">$1</span>')
+    .replace(/\b(0x[0-9a-fA-F]+|\d+\.?\d*)\b/g,'<span class="n">$1</span>')
+    .replace(/\b(const|new|if|for|let)\b/g,'<span class="k">$1</span>');
+}
+function genCode(){
+  const s=stats();
+  const desc = P.name+': '+(P.runes?'rune-forged ':'')+(P.guard==='demon'?'demon-horned ':P.guard+' ')+'blade'+(P.gems?' set with '+P.gems+' gems':'')+'.';
+  const items =
+P.id+`: {
+  name: '`+P.name+`', value: `+s.val+`, dmg: `+s.dmg+`, crit: 0.`+String(s.crit).padStart(2,'0')+`,
+  desc: '`+desc.replace(/'/g,"\\'")+`',
+  slot: 'weapon', model: '`+P.id+`'
+},`;
+
+  const m =
+P.id+`: { len: `+P.len.toFixed(2)+`, wid: `+P.wid.toFixed(2)+`, col: `+hexNum(P.col)+`,
+  guardCol: `+hexNum(P.gcol)+`, gripLen: `+P.grip.toFixed(2)+`, gripCol: `+hexNum(P.gripcol)+`,
+  metal: `+P.metal.toFixed(2)+`, taper: `+P.taper.toFixed(2)+` },`;
+
+  let geo = `if(model==='`+P.id+`'){
+  const gemMat = new T.MeshStandardMaterial({ color: `+hexNum(P.gemcol)+`,
+    emissive: `+hexNum(P.gemcol)+`, emissiveIntensity: 0.55, metalness: 0.3, roughness: 0.15 });
+  const guardMat = new T.MeshStandardMaterial({ color: `+hexNum(P.gcol)+`, metalness: 0.95, roughness: 0.3 });
+`;
+  if(P.runes){
+    geo += `  // rune channel (`+(P.runecol)+`)
+  const runeMat = new T.MeshStandardMaterial({ color: 0x0a0d12,
+    emissive: `+hexNum(P.runecol)+`, emissiveIntensity: `+P.glow.toFixed(1)+` });
+  for(let i=0;i<`+Math.max(4,Math.round(P.len*4))+`;i++){
+    const t=(i+0.5)/`+Math.max(4,Math.round(P.len*4))+`;
+    const r=new T.Mesh(new T.BoxGeometry(`+(P.wid*0.22).toFixed(3)+`*(1-t*0.5), `+((P.len*0.82)/Math.max(4,Math.round(P.len*4))*0.55).toFixed(3)+`, 0.012), runeMat);
+    r.position.set(0, t*`+(P.len*0.82).toFixed(2)+`+`+(P.len*0.04).toFixed(2)+`, `+(P.wid*0.13).toFixed(3)+`);
+    mount.add(r);
+    const r2=r.clone(); r2.position.z=-`+(P.wid*0.13).toFixed(3)+`; mount.add(r2);
+  }
+`;}
+  if(P.gems>0){
+    geo += `  // guard gem
+  const cg=new T.Mesh(new T.OctahedronGeometry(0.07), gemMat);
+  cg.position.set(0,-0.02,0.085); mount.add(cg);
+`;
+    for(let i=1;i<P.gems;i++){
+      const y=(0.25+(i-1)*(P.len*0.6/Math.max(1,P.gems-1))).toFixed(2);
+      geo += `  // blade gem `+i+`
+  const g`+i+`=new T.Mesh(new T.OctahedronGeometry(0.045), gemMat);
+  g`+i+`.position.set(0,`+y+`,`+(P.wid*0.18).toFixed(3)+`); g`+i+`.rotation.y=Math.PI/4; mount.add(g`+i+`);
+  const g`+i+`b=g`+i+`.clone(); g`+i+`b.position.z=-`+(P.wid*0.18).toFixed(3)+`; mount.add(g`+i+`b);
+`;
+    }
+  }
+  for(let i=0;i<P.spikes;i++){
+    const side=i%2===0?1:-1, k=Math.floor(i/2);
+    geo += `  // guard spike `+(i+1)+`
+  const sp`+i+`=new T.Mesh(new T.ConeGeometry(0.035,0.16,8), guardMat);
+  sp`+i+`.position.set(`+(side*(P.gspan/2-0.04-k*0.14)).toFixed(3)+`,0.06,0); sp`+i+`.rotation.z=`+(side*-0.5).toFixed(2)+`; mount.add(sp`+i+`);
+`;
+  }
+  geo += `}`;
+
+  $('code-items').innerHTML=hl(items);
+  $('code-m').innerHTML=hl(m);
+  $('code-geo').innerHTML=hl(geo);
+}
+
+/* ================= camera / controls ================= */
+let yaw=0.6, pitch=0.12, dist=5.2, spinning=!reduceMotion;
+function applyCam(){
+  camera.position.set(Math.sin(yaw)*Math.cos(pitch)*dist, Math.sin(pitch)*dist+0.2, Math.cos(yaw)*Math.cos(pitch)*dist);
+  camera.lookAt(0,0.1,0);
+}
+let drag=false,lx=0,ly=0;
+const cv=renderer.domElement;
+cv.addEventListener('pointerdown',e=>{drag=true;lx=e.clientX;ly=e.clientY;cv.setPointerCapture(e.pointerId);});
+cv.addEventListener('pointermove',e=>{
+  if(!drag)return;
+  yaw -= (e.clientX-lx)*0.008; pitch += (e.clientY-ly)*0.006;
+  pitch=Math.max(-1.2,Math.min(1.35,pitch)); lx=e.clientX;ly=e.clientY; applyCam();
+});
+cv.addEventListener('pointerup',()=>drag=false);
+cv.addEventListener('wheel',e=>{e.preventDefault(); dist=Math.max(2.4,Math.min(11,dist+e.deltaY*0.004)); applyCam();},{passive:false});
+$('b-spin').addEventListener('click',e=>{spinning=!spinning;e.target.textContent='Auto-rotate: '+(spinning?'on':'off');e.target.setAttribute('aria-pressed',spinning);});
+$('b-reset').addEventListener('click',()=>{yaw=0.6;pitch=0.12;dist=5.2;applyCam();});
+
+function resize(){
+  const w=stage.clientWidth,h=stage.clientHeight;
+  renderer.setSize(w,h); camera.aspect=w/h; camera.updateProjectionMatrix();
+}
+addEventListener('resize',resize);
+
+/* ================= render loop ================= */
+let last=performance.now(), frames=0, ft=0;
+function loop(now){
+  requestAnimationFrame(loop);
+  const dt=Math.min(0.05,(now-last)/1000); last=now;
+  if(spinning && !drag){ yaw+=dt*0.45; applyCam(); }
+  if(P.pulse && P.runes && !reduceMotion){
+    const k=P.glow*(0.75+0.25*Math.sin(now*0.0035));
+    runeMats.forEach((m,i)=>{ if(i===0) m.emissiveIntensity=k; });
+  }
+  if(particles){
+    const pos=particles.geometry.attributes.position;
+    for(let i=0;i<pos.count;i++){
+      let y=pos.getY(i)+pVel[i]*dt;
+      if(y>2.6){y=-2; pos.setX(i,(Math.random()-.5)*2.4); pos.setZ(i,(Math.random()-.5)*2.4);}
+      pos.setY(i,y);
+    }
+    pos.needsUpdate=true;
+  }
+  renderer.render(scene,camera);
+  frames++; ft+=dt; if(ft>1){$('fps').textContent=Math.round(frames/ft)+' fps'; frames=0; ft=0;}
+}
+
+/* ================= bind UI ================= */
+const bind=(id,key,out,fmt)=>{
+  const el=$(id);
+  const sync=()=>{
+    P[key]= el.type==='checkbox'? el.checked : (el.type==='range'? parseFloat(el.value) : el.value);
+    if(out) $(out).textContent = fmt? fmt(P[key]) : P[key];
+    buildSword();
+  };
+  el.addEventListener('input',sync);
+  // init display
+  if(el.type==='checkbox') el.checked=P[key]; else el.value=P[key];
+  if(out) $(out).textContent = fmt? fmt(P[key]) : P[key];
+};
+bind('p-len','len','o-len',v=>v.toFixed(2));
+bind('p-wid','wid','o-wid',v=>v.toFixed(2));
+bind('p-taper','taper','o-taper',v=>Math.round(v*100)+'%');
+bind('p-serr','serr','o-serr',v=>v===0?'none':v+' teeth');
+bind('p-col','col');
+bind('p-metal','metal','o-metal',v=>v.toFixed(2));
+bind('p-runes','runes');
+bind('p-runecol','runecol');
+bind('p-glow','glow','o-glow',v=>v.toFixed(1));
+bind('p-pulse','pulse');
+bind('p-guard','guard');
+bind('p-gspan','gspan','o-gspan',v=>v.toFixed(2));
+bind('p-gcol','gcol');
+bind('p-grip','grip','o-grip',v=>v.toFixed(2));
+bind('p-gripcol','gripcol');
+bind('p-pommel','pommel');
+bind('p-gems','gems','o-gems',v=>v===0?'none':v);
+bind('p-gemcol','gemcol');
+bind('p-spikes','spikes','o-spikes',v=>v===0?'none':v);
+bind('p-aura','aura');
+
+document.querySelectorAll('.presets button').forEach(b=>{
+  b.addEventListener('click',()=>{
+    Object.assign(P, PRESETS[b.dataset.preset]);
+    // re-sync all inputs
+    const map={'p-len':'len','p-wid':'wid','p-taper':'taper','p-serr':'serr','p-col':'col','p-metal':'metal',
+      'p-runes':'runes','p-runecol':'runecol','p-glow':'glow','p-pulse':'pulse','p-guard':'guard','p-gspan':'gspan',
+      'p-gcol':'gcol','p-grip':'grip','p-gripcol':'gripcol','p-pommel':'pommel','p-gems':'gems','p-gemcol':'gemcol',
+      'p-spikes':'spikes','p-aura':'aura'};
+    for(const [id,k] of Object.entries(map)){
+      const el=$(id);
+      if(el.type==='checkbox') el.checked=!!P[k]; else el.value=P[k];
+    }
+    $('o-len').textContent=P.len.toFixed(2); $('o-wid').textContent=P.wid.toFixed(2);
+    $('o-taper').textContent=Math.round(P.taper*100)+'%';
+    $('o-serr').textContent=P.serr===0?'none':P.serr+' teeth';
+    $('o-metal').textContent=P.metal.toFixed(2); $('o-glow').textContent=P.glow.toFixed(1);
+    $('o-gspan').textContent=P.gspan.toFixed(2); $('o-grip').textContent=P.grip.toFixed(2);
+    $('o-gems').textContent=P.gems===0?'none':P.gems;
+    $('o-spikes').textContent=P.spikes===0?'none':P.spikes;
+    buildSword();
+  });
+});
+
+document.querySelectorAll('.copy').forEach(b=>{
+  b.addEventListener('click',()=>{
+    const txt=$(b.dataset.for).textContent;
+    navigator.clipboard.writeText(txt).then(()=>{
+      b.textContent='Copied'; setTimeout(()=>b.textContent='Copy',1200);
+    });
+  });
+});
+if(reduceMotion){ document.querySelectorAll('.rm-note').forEach(n=>n.style.display='inline'); }
+
+/* ================= go ================= */
+resize(); applyCam(); buildSword(); requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>
